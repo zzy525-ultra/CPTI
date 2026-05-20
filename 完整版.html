@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>本命CP类型测试</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1E3F38',
+            secondary: '#3D6B5E',
+            light: '#8FB9AA',
+            soft: '#F2F7F5',
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .page-transition {
+        @apply transition-opacity duration-500 ease-in-out;
+      }
+      .option-btn {
+        @apply w-full bg-white text-primary border border-light rounded-xl p-4 text-left transition-all hover:bg-soft hover:border-primary active:bg-primary active:text-white;
+      }
+      .nav-btn {
+        @apply px-6 py-3 bg-primary text-white rounded-full transition-all hover:bg-secondary;
+      }
+    }
+  </style>
+</head>
+<body class="bg-soft text-primary min-h-screen">
+  <div id="app" class="max-w-xl mx-auto p-5 pb-20">
+
+    <!-- 首页 -->
+    <div id="home" class="page-transition block h-screen flex flex-col items-center justify-center text-center">
+      <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold mb-4">你的本命CP类型测试</h1>
+      <p class="text-secondary text-lg mb-10">开始测试，找到你的判词</p>
+      <button onclick="startTest()" class="nav-btn text-xl">开始测试</button>
+    </div>
+
+    <!-- 测试页 -->
+    <div id="test" class="page-transition hidden">
+      <div class="mb-6">
+        <div class="text-sm text-secondary mb-2">进度 <span id="current-num">1</span>/20</div>
+        <div class="h-2 bg-light rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-primary w-[5%]"></div>
+        </div>
+      </div>
+
+      <div class="mb-8">
+        <h2 id="question-title" class="text-xl font-semibold mb-6"></h2>
+        <!-- 统一选项等间距 -->
+        <div id="options-container" class="flex flex-col gap-4"></div>
+      </div>
+
+      <div class="flex justify-between mt-10">
+        <button onclick="prevQuestion()" id="prev-btn" class="px-6 py-3 border border-primary text-primary rounded-full opacity-50 cursor-not-allowed">上一题</button>
+        <button onclick="nextQuestion()" id="next-btn" class="nav-btn hidden">下一题</button>
+      </div>
+    </div>
+
+    <!-- 结果页 -->
+    <div id="result" class="page-transition hidden text-center py-10">
+      <div class="mb-12">
+        <h2 class="text-2xl font-bold mb-4">你的本命CP类型是</h2>
+        <div class="text-5xl font-bold text-primary my-4" id="result-name"></div>
+        <div class="text-secondary text-xl mb-8 tracking-widest" id="result-code"></div>
+        <p class="text-xl italic text-secondary bg-white p-8 rounded-xl shadow-sm leading-loose max-w-md mx-auto" id="result-desc"></p>
+      </div>
+      <button onclick="restart()" class="nav-btn w-full max-w-xs mx-auto">重新测试</button>
+    </div>
+  </div>
+
+  <script>
+    // 16种CP类型
+    const types = [
+      { name: "恨海晴天", code: "HATE", desc: "我们之间隔着整个宇宙，但我仍在你引力中旋转。" },
+      { name: "烂人真心", code: "REAL", desc: "你见过我最脏的样子，却给了我唯一的干净。" },
+      { name: "兰因絮果", code: "FADE", desc: "开始是玉壶冰心，后来是各自飘零。" },
+      { name: "主人与狗", code: "DOGE", desc: "你是我唯一的理性，我是你最后的忠诚。" },
+      { name: "明月高悬", code: "MOON", desc: "你照我的时候，我从来不问为什么。" },
+      { name: "爱而不得", code: "WISH", desc: "我用全部的余生，演绎一次未曾发生的拥抱。" },
+      { name: "破镜重圆", code: "MEND", desc: "碎过的地方，后来长出了新的月亮。" },
+      { name: "天生宿敌", code: "FOE", desc: "我所有的荣耀与坠落，都写着你的名字。" },
+      { name: "双向暗恋", code: "HUSH", desc: "全世界都在等我们开口，我们却在等一个意外。" },
+      { name: "圣人私心", code: "SACR", desc: "神爱世人，我只爱你。" },
+      { name: "枯木逢春", code: "RISE", desc: "我以为我死在那个冬天，直到你喊我的名字。" },
+      { name: "镜花水月", code: "MIRA", desc: "你是离我最近的那场幻觉。" },
+      { name: "日久生情", code: "WARM", desc: "风不知何时变暖，正如我不知何时爱你。" },
+      { name: "菀菀类卿", code: "SHAD", desc: "你像他，但你不是他——这已经是你对我最大的残忍。" },
+      { name: "血浓于水", code: "KINS", desc: "命运把你写成我的亲人，我却读成了爱人。" },
+    ];
+
+    // 还原最初原版题目文字（无修改）
+    const questions = [
+      {
+        title: "爱如气味",
+        options: [
+          { text: "暴雨前的铁锈味", score: ["HATE", "FOE"] },
+          { text: "旧书上干燥的墨味", score: ["WISH", "SHAD"] },
+          { text: "清晨刚割过的青草", score: ["RISE", "WARM"] },
+          { text: "冬天围巾上的余温", score: ["MOON", "KINS"] },
+        ]
+      },
+      {
+        title: "最危险的距离",
+        options: [
+          { text: "背对背却知道对方未走", score: ["FOE", "HATE"] },
+          { text: "面对面却无话可说", score: ["FADE", "MIRA"] },
+          { text: "拥抱时中间隔着一个名字", score: ["SHAD", "HUSH"] },
+          { text: "十指相扣却各怀鬼胎", score: ["REAL", "SACR"] },
+        ]
+      },
+      {
+        title: "哪一种“唯一”",
+        options: [
+          { text: "他心中最痛的那个疤", score: ["HATE", "FOE"] },
+          { text: "他改邪归正的理由", score: ["REAL", "SACR"] },
+          { text: "他从不提起的月光", score: ["MOON", "WISH"] },
+          { text: "他最后承认的故乡", score: ["KINS", "WARM"] },
+        ]
+      },
+      {
+        title: "宿命的形状",
+        options: [
+          { text: "莫比乌斯环，永远在追击", score: ["FOE", "HATE"] },
+          { text: "断崖，上面有前人的脚印", score: ["SHAD", "FADE"] },
+          { text: "一个缓缓合拢的蚌壳", score: ["HUSH", "MIRA"] },
+          { text: "两棵根已纠缠、叶各朝天的树", score: ["KINS", "REAL"] },
+        ]
+      },
+      {
+        title: "最深的默契",
+        options: [
+          { text: "一起烂在泥里，谁也不装干净", score: ["REAL", "HATE"] },
+          { text: "他狼狈时你默默转身", score: ["MOON", "RISE"] },
+          { text: "假装不知道对方在演戏", score: ["MIRA", "FADE"] },
+          { text: "从不承诺，却互为底线", score: ["DOGE", "KINS"] },
+        ]
+      },
+      {
+        title: "哪句话更像旁白",
+        options: [
+          { text: "“我恨你，像恨我自己。”", score: ["HATE", "FOE"] },
+          { text: "“我对世人行善，只对你作恶。”", score: ["SACR", "REAL"] },
+          { text: "“你是所有偶然里最像必然的那一个。”", score: ["WARM", "HUSH"] },
+          { text: "“后来我爱的人都像你，又都不是你。”", score: ["SHAD", "WISH"] },
+        ]
+      },
+      {
+        title: "关于“放弃”",
+        options: [
+          { text: "从没真正拿起过", score: ["HUSH", "MIRA"] },
+          { text: "互相耗尽了，却没人喊停", score: ["FADE", "REAL"] },
+          { text: "一个人先转身，另一个在原地生了根", score: ["WISH", "MOON"] },
+          { text: "碎掉了，又用手捧着走了一程", score: ["MEND", "RISE"] },
+        ]
+      },
+      {
+        title: "爱的敌人",
+        options: [
+          { text: "时间", score: ["FADE", "WISH"] },
+          { text: "自尊", score: ["FOE", "HATE"] },
+          { text: "记忆", score: ["SHAD", "MIRA"] },
+          { text: "另一个人的温度", score: ["REAL", "SACR"] },
+        ]
+      },
+      {
+        title: "最怕的结局",
+        options: [
+          { text: "成为他的污点", score: ["REAL", "HATE"] },
+          { text: "成为他的习惯", score: ["FADE", "WARM"] },
+          { text: "成为他的影子", score: ["SHAD", "MIRA"] },
+          { text: "成为他的遗憾", score: ["WISH", "MOON"] },
+        ]
+      },
+      {
+        title: "诗句注脚",
+        options: [
+          { text: "“我亦飘零久，十年来，深恩负尽，死生师友。”", score: ["FADE", "REAL"] },
+          { text: "“此情可待成追忆，只是当时已惘然。”", score: ["WISH", "MIRA"] },
+          { text: "“你是我贫瘠土地上最后一朵玫瑰。”", score: ["DOGE", "RISE"] },
+          { text: "“海底月是天上月，眼前人是心上人。”", score: ["HUSH", "MOON"] },
+        ]
+      },
+      {
+        title: "自然现象",
+        options: [
+          { text: "日蚀——极短的交叠，极长的阴影", score: ["HATE", "FOE"] },
+          { text: "洪水——淹没一切，退去后留下废墟", score: ["REAL", "FADE"] },
+          { text: "地下河——看不见，但始终在流", score: ["HUSH", "KINS"] },
+          { text: "霜——白天消失，夜里重生", score: ["MEND", "RISE"] },
+        ]
+      },
+      {
+        title: "脏与净",
+        options: [
+          { text: "我们是彼此唯一不洗的罪", score: ["REAL", "HATE"] },
+          { text: "净是演给世界的，脏是留给对方的", score: ["SACR", "DOGE"] },
+          { text: "他净化我，我弄脏他", score: ["MIRA", "FOE"] },
+          { text: "没有谁干净，但抱在一起就暖和", score: ["WARM", "KINS"] },
+        ]
+      },
+      {
+        title: "“就是他了”那一刻",
+        options: [
+          { text: "他暴露了所有人没见过的脆弱", score: ["MOON", "KINS"] },
+          { text: "他做了对不起你的事却依然望着你", score: ["REAL", "DOGE"] },
+          { text: "你在他眼中看见自己的丑陋被原谅", score: ["SACR", "RISE"] },
+          { text: "你们争吵后沉默，却谁也没走", score: ["MEND", "WARM"] },
+        ]
+      },
+      {
+        title: "关于“分开”的记忆",
+        options: [
+          { text: "从未真正在一起过", score: ["HUSH", "MIRA"] },
+          { text: "断过，又自己长上了", score: ["MEND", "RISE"] },
+          { text: "像拆毛衣，一拉就全散了", score: ["FADE", "WISH"] },
+          { text: "没有分开，只是各自活成了孤岛", score: ["FOE", "HATE"] },
+        ]
+      },
+      {
+        title: "更像是彼此的",
+        options: [
+          { text: "解药与毒药", score: ["HATE", "FOE"] },
+          { text: "镜与镜", score: ["MIRA", "SHAD"] },
+          { text: "刀与鞘", score: ["DOGE", "SACR"] },
+          { text: "病与病历", score: ["REAL", "FADE"] },
+        ]
+      },
+      {
+        title: "爱如何储藏",
+        options: [
+          { text: "我会把它冻成冰，害怕变质", score: ["WISH", "HUSH"] },
+          { text: "我会每天舀一勺，慢到像惩罚", score: ["FADE", "MOON"] },
+          { text: "我会忘记吃，直到发霉", score: ["REAL", "MIRA"] },
+          { text: "我会分给所有人，唯独藏起最甜的那块", score: ["SACR", "KINS"] },
+        ]
+      },
+      {
+        title: "最擅长的事",
+        options: [
+          { text: "互相折磨而不厌倦", score: ["HATE", "FOE"] },
+          { text: "在人群中认出对方的狼狈", score: ["REAL", "MOON"] },
+          { text: "替对方活着", score: ["KINS", "SACR"] },
+          { text: "把平凡过成暗号", score: ["HUSH", "WARM"] },
+        ]
+      },
+      {
+        title: "哪一个词更像底色",
+        options: [
+          { text: "克制", score: ["HUSH", "MOON"] },
+          { text: "惯性", score: ["WARM", "FADE"] },
+          { text: "执念", score: ["WISH", "HATE"] },
+          { text: "替身", score: ["SHAD", "MIRA"] },
+        ]
+      },
+      {
+        title: "如果必须遗忘",
+        options: [
+          { text: "我会先忘掉他的坏，最后忘掉他的好", score: ["RISE", "MEND"] },
+          { text: "我会忘不掉他的眼神", score: ["MOON", "WISH"] },
+          { text: "我会假装忘掉", score: ["MIRA", "SHAD"] },
+          { text: "我不会忘，因为我就是遗忘本身", score: ["FADE", "HATE"] },
+        ]
+      },
+      {
+        title: "爱对你而言是",
+        options: [
+          { text: "一场必输的战争", score: ["FOE", "HATE"] },
+          { text: "一次自愿的沉没", score: ["REAL", "WISH"] },
+          { text: "一座从未建成的塔", score: ["MIRA", "HUSH"] },
+          { text: "一个终于拼完的破碎品", score: ["MEND", "RISE"] },
+        ]
+      }
+    ];
+
+    // 全局状态
+    let currentPage = 0;
+    let answers = Array(questions.length).fill(null);
+    let scores = {};
+    types.forEach(t => scores[t.code] = 0);
+
+    // DOM元素
+    const homeEl = document.getElementById('home');
+    const testEl = document.getElementById('test');
+    const resultEl = document.getElementById('result');
+    const questionTitleEl = document.getElementById('question-title');
+    const optionsContainerEl = document.getElementById('options-container');
+    const progressBarEl = document.getElementById('progress-bar');
+    const currentNumEl = document.getElementById('current-num');
+    const prevBtnEl = document.getElementById('prev-btn');
+    const nextBtnEl = document.getElementById('next-btn');
+
+    // 切换页面
+    function showPage(page) {
+      homeEl.classList.add('hidden');
+      testEl.classList.add('hidden');
+      resultEl.classList.add('hidden');
+      if (page === 'home') homeEl.classList.remove('hidden');
+      if (page === 'test') testEl.classList.remove('hidden');
+      if (page === 'result') resultEl.classList.remove('hidden');
+    }
+
+    // 开始测试
+    function startTest() {
+      currentPage = 0;
+      answers.fill(null);
+      Object.keys(scores).forEach(k => scores[k] = 0);
+      renderQuestion();
+      showPage('test');
+    }
+
+    // 渲染题目
+    function renderQuestion() {
+      const q = questions[currentPage];
+      questionTitleEl.innerText = `${currentPage + 1}. ${q.title}`;
+      optionsContainerEl.innerHTML = '';
+      currentNumEl.innerText = currentPage + 1;
+      progressBarEl.style.width = `${((currentPage + 1) / questions.length) * 100}%`;
+
+      if (currentPage > 0) {
+        prevBtnEl.classList.remove('opacity-50', 'cursor-not-allowed');
+      } else {
+        prevBtnEl.classList.add('opacity-50', 'cursor-not-allowed');
+      }
+
+      const saved = answers[currentPage];
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerText = opt.text;
+        btn.onclick = () => selectOption(idx);
+        if (saved === idx) btn.classList.add('bg-primary', 'text-white');
+        optionsContainerEl.appendChild(btn);
+      });
+
+      nextBtnEl.classList.toggle('hidden', saved === null);
+    }
+
+    // 选择选项计分
+    function selectOption(idx) {
+      answers[currentPage] = idx;
+      const codes = questions[currentPage].options[idx].score;
+      codes.forEach(code => {
+        if (scores[code] !== undefined) scores[code]++;
+      });
+      nextBtnEl.classList.remove('hidden');
+      renderQuestion();
+    }
+
+    // 上一题
+    function prevQuestion() {
+      if (currentPage <= 0) return;
+      const lastAns = answers[currentPage];
+      if (lastAns !== null) {
+        const codes = questions[currentPage].options[lastAns].score;
+        codes.forEach(code => scores[code]--);
+      }
+      answers[currentPage] = null;
+      currentPage--;
+      renderQuestion();
+    }
+
+    // 下一题
+    function nextQuestion() {
+      if (answers[currentPage] === null) return;
+      currentPage++;
+      if (currentPage >= questions.length) {
+        showResult();
+        return;
+      }
+      renderQuestion();
+    }
+
+    // 结果只展示文案+名称，删除评分
+    function showResult() {
+      let maxScore = -1;
+      let best = null;
+      types.forEach(t => {
+        if (scores[t.code] > maxScore) {
+          maxScore = scores[t.code];
+          best = t;
+        }
+      });
+      document.getElementById('result-name').innerText = best.name;
+      document.getElementById('result-code').innerText = best.code;
+      document.getElementById('result-desc').innerText = best.desc;
+      showPage('result');
+    }
+
+    // 重新测试
+    function restart() {
+      currentPage = 0;
+      answers.fill(null);
+      Object.keys(scores).forEach(k => scores[k] = 0);
+      showPage('home');
+    }
+  </script>
+</body>
+</html>
